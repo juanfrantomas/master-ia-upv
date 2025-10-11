@@ -1,0 +1,333 @@
+---
+title: "Unit 1: Practical U1 - Retenciones de Tráfico en València"
+output: html_document
+---
+
+### Unit 1: Practical U1 - Retenciones de Tráfico en València
+
+
+El objetivo de esta práctica es utilizar las capacidades básicas de R en el tratamiento de los datos para realizar un estudio de las congestiones de tráfico de Valencia. Los datos que utilizaremos se han obtenido del portal de datos abiertos del Ayuntamiento de Valencia.
+
+***
+
+### **A**. Carga y estructura de los datos
+
+Cargamos los datos. Utilizaremos la función **objects()** para averiguar los nombres de las variables cargadas.
+
+```{r}
+load("totr.Rdata")
+objects()
+```
+
+Durante toda la práctica utilizaremos el nombre "dat" para referirnos a los datos
+
+```{r}
+dat <- tot
+```
+
+Le echamos un vistazo a los datos:
+
+```{r}
+dim(dat)
+```
+
+Es decir, tenemos más de 1,9 millones de observaciones de 8 variables.
+
+```{r}
+str(dat)
+head(dat)
+```
+
+Las variables de nuestros datos;
+
+* Definen la fecha y hora; *any*, *mes*, *dia*, *hora*, *minut*
+* Indican una localizacion; *id*, *carrer*
+* Muestran el estado del tráfico; *estat*
+
+
+**Ej.1** Transformamos a numéricos (**as.numeric()**) las variables que correspondan (*any*, *mes*, *dia*, *hora*, *minut*, *estat* e *id*). Compruebalo.
+
+```{r}
+dat$any<-as.numeric(dat$any)
+dat$mes<-as.numeric(dat$mes)
+dat$dia<-as.numeric(dat$dia)
+dat$hora<-as.numeric(dat$hora)
+dat$minut<-as.numeric(dat$minut)
+dat$estat<-as.numeric(dat$estat)
+dat$id<-as.numeric(dat$id)
+```
+
+
+**Ej.2** Mostramos los valores unicos (**unique()**) que toman las variables temporales (*any*, *mes* y *dia*). ¿Qué observas? 2015 ¿De qué periodos tenemos datos? meses febero, marzo, abril.
+
+```{r}
+unique(dat$any)
+unique(dat$mes)
+unique(dat$dia)
+
+```
+
+
+**Ej.3** Analiza los datos de las variables hora y minuto. ¿Qué observas? ¿Cada cuánto se recogen los datos de tráfico? Se recogen cada 15 minutos
+
+```{r}
+unique(dat$hora)
+unique(dat$minut)
+```
+
+
+Sobre las variables que identifican una localización;
+
+
+**Ej. 4** La variable *id* es un identificador de la calle, cuyo nombre se guarda en *carrer*. En principio, deben coincidir el número de *id* distintos (o únicos) con el número de casos *carrer* diferentes (únicos). Compruébalo (e.g., combina las funciones **unique()** y **lenght()**)
+
+```{r}
+unique_ids <- unique(dat$id)
+unique_carrers <- unique(dat$carrer)
+length(unique_ids)
+length(unique_carrers)
+
+```
+
+Si comprobamos el nombre de las calles, vemos que algunas calles tienen de nombre "". Trataremos estos casos en la fase de limpieza.
+
+
+```{r}
+head(sort(unique(dat$carrer)),10)
+tail(sort(unique(dat$carrer)),10)
+```
+
+***
+
+### **B**. Limpieza de los datos
+
+Realizaremos la limpieza de los datos en primer lugar. De esta manera los datos que haya que formatear ya estarán limpios y se trabajará más eficientemente al tratar menos volumen de datos.
+
+**Ej.5** Analiza los posibles valores que toma la variable "estado".
+
+```{r}
+unique(dat$estat)
+
+```
+
+**Ej. 6** Muestra las frecuencias con las que aparecen los distintos estados (e.g., **table()**):
+
+```{r}
+table(dat$estat)
+
+```
+
+Desde el portal de datos abiertos sólo indican la leyenda de estos cuatro estados;
+
+- 0 --> FLUIDO  
+- 1 --> DENSO  
+- 2 --> CONGESTIONADO  
+- 3 --> CORTADO  
+
+**Ej. 7** Puesto que el resto de los estados son desconocidos para nosotros, vamos a juntarlos en el valor **estat=4** para indicar ESTADO DESCONOCIDO (i.e., asignar valor 4 a todos los estat > 3). Posteriormente eliminaremos todos estos registros (filas) (ej. 9)
+
+```{r}
+dat$estat[dat$estat > 3] <- 4
+table(dat$estat)
+unique(dat$estat)
+
+```
+
+Obsérva que todavía nos han quedado registros con estado = "". Vamos a examinar qué son.
+
+```{r}
+head(dat[is.na(dat$estat),c("dia","hora","minut","estat", "id", "carrer")])
+```
+
+Son registros que no tienen información del estado ni de la calle. 
+
+**Ej. 8** Incluye estos registros que contienen valores faltantes  en el estado 4 - DESCONOCIDO
+
+```{r}
+dat$estat[is.na(dat$estat)] <- 4
+
+table(dat$estat)
+
+head(dat[is.na(dat$estat),c("dia","hora","minut","estat", "id", "carrer")])
+
+```
+
+**Ej. 9** Finalmente, elimina del dataset los estados desconocidos (i.e., dat$estat >= 4).  Muestra la tabla de contingencia para la variable *estat*.
+
+```{r}
+dat <- dat[dat$estat < 4, ]
+table(dat$estat)
+dim(dat)
+
+```
+
+
+Recordemos que antes de efectuar la limpieza de la variable estado teníamos calles con valores "". Nos planteamos la posibilidad de que esos valores desconocidos sigan apareciendo;
+
+```{r}
+head(sort(unique(dat$carrer)))
+head(sort(unique(dat$id)))
+```
+
+Como vemos, junto con la limpieza de los estados anómalos también se han eliminado los datos desconocidos de las calles.
+
+
+¿Cuantos registros hemos eliminado en total? 
+
+```{r}
+100*(nrow(tot) - nrow(dat))/nrow(tot)  # Porcentaje de registros eliminados en la limpieza
+nrow(tot) - nrow(dat)                  # Número de registros eliminados
+```
+
+Durante la fase de limpieza se han eliminado un 8% de los registros (aproximadamente 150.000)
+
+***
+
+### **C**. Formateo de los datos 
+
+En esta parte del procesado de datos vamos a crear variables nuevas que nos servirán para más adelante. Concretamente
+
+* Crearemos una cadena con la **fecha formateada**
+* Crearemos una variable **factor del estado**
+* Crearemos una variable booleana *atasco* que incluye la interpretación del **trafico atascado o congestionado**
+
+**Ej. 10** Comenzamos creando una nueva variable *fecha* con la fecha formateada como "año-mes-dia". Para ello usa la función **paste()** donde combines las variables *any*, *mes* y *dia* separadas por "-":
+
+```{r}
+fecha<-paste(dat$any,dat$mes,dat$dia,sep="-")
+
+dat$fecha<-fecha
+min(fecha)
+max(fecha)
+head(dat)
+```
+
+**Ej. 11** Creamos ahora una variable factor sobre el estado (*fstat*) con los niveles correspondientes (i.e., 0 : "Fluido", 1: "Denso", 2: "Congestionado",3: "Cortado"). Obsérva que no incluimos el estado 4 - DESCONOCIDO por que éste ya está eliminado de los datos.
+
+```{r}
+dat$festat <- factor(dat$estat, levels = c(0, 1, 2, 3), labels = c("Fluido", "Denso", "Congestionado", "Cortado"))
+
+
+head(subset(dat, estat > 1))
+
+head(dat)
+
+```
+
+**Ej. 12** Vamos a definir una variable booleana "atasco" que utilizaremos para definir cuando consideramos que la calle está atascada o congestionada. En el enunciado de la práctica indica que atasco es TRUE cuando el estado es 1 - Denso o 2 - Congestionado. Es decir;
+
+"estat" | "atasco"
+--------|---------
+0 - Fluido |  0 - No atascado
+1 - Denso  |  1 - Atascado
+2 - Congestionado | 1 - Atascado
+3 - Cortado       | 0 - No atascado
+
+
+Sin embargo, podríamos escoger otras interpretaciones, como por ejemplo;
+
+ * Segunda interpretación; "atasco" = 1 si "estat" es 1 - Denso,  2 - Congestionado o 3 - Cortado
+ * Tercera interpretación; "atasco" = 1 si "estat" es 2 - Congestionado o 3 - Cortado
+ * etc.
+ 
+Nosotros nos vamos a limitar a la primera interpretación. Crea una nueva columna *atasco* donde indiques (e.g. 1) los casos de tráfico denso o congestionado (stat 1 o 2) con respecto al resto (e.g., 0):
+
+```{r}
+dat$atasco <- ifelse(dat$estat == 1 | dat$estat == 2, 1, 0)
+table(dat$estat, dat$atasco)
+```
+
+***
+
+### **D**. Análisis de datos
+
+Considerando siempre *dat$atasco* para medir los atascos.
+
+¿Cuál fue el peor día ?(día con más atascos). Échale un ojo a la funcion **aggregate** para computar estadísticas resumidas (e.g., atasco ~ Fecha) para subconjuntos de datos: https://r-coder.com/aggregate-r/
+
+```{r}
+# Solución 
+# Aseguramos que la fecha es Date
+dat$Fecha <- as.Date(dat$fecha)
+
+# Conteo (sum) de atascos por día
+atascos_dia <- aggregate(atasco ~ Fecha, data = dat, sum)
+
+# Peor(es) día(s) por número de atascos
+peores_dias <- atascos_dia[atascos_dia$atasco == max(atascos_dia$atasco), ]
+peores_dias
+
+# Podemos mostrar el "Top 10" días con más atascos
+head(atascos_dia[order(-atascos_dia$atasco), ], 10)
+```
+
+**Ej. 13** ¿Cuál es el peor tramo? (Tramo con  más  proporción de atascos). Puedes usar también la funcion **aggregate** (e.g., atasco ~ id + carrer). Calcula la media de atascos. 
+
+```{r}
+
+atascos_dia_carrer <- aggregate(atasco ~ id + carrer, data = dat, mean)
+peores_tramos <- atascos_dia_carrer[atascos_dia_carrer$atasco == max(atascos_dia_carrer$atasco), ]
+peores_tramos
+head(atascos_dia_carrer[order(-atascos_dia_carrer$atasco), ], 10)
+```
+
+**Ej. 14** ¿Cuál es peor y el mejor día de la semana? Se puede utilizar *Date$wday*. # 0 = Domingo, 1 = Lunes, ..., 6 = Sábado
+
+
+```{r}
+
+atascos_per_dia_de_la_semana <- aggregate(atasco ~ as.POSIXlt(Fecha)$wday, data = dat, mean)
+colnames(atascos_per_dia_de_la_semana)[1] <- "dia_de_la_semana"
+atascos_per_dia_de_la_semana$dia_de_la_semana <- factor(atascos_per_dia_de_la_semana$dia_de_la_semana, levels = 0:6, labels = c("Diumenge" ,"Dilluns", "Dimarts", "Dimecres", "Dijous", "Divendres", "Dissabte"))
+atascos_per_dia_de_la_semana <- atascos_per_dia_de_la_semana[order(atascos_per_dia_de_la_semana$dia_de_la_semana), ]
+atascos_per_dia_de_la_semana
+# Millor dia
+atascos_per_dia_de_la_semana[which.min(atascos_per_dia_de_la_semana$atasco), ]
+# Pitjor dia
+atascos_per_dia_de_la_semana[which.max(atascos_per_dia_de_la_semana$atasco), ]
+```
+
+**Ej. 15** ¿Las fallas incrementan los atascos?. Considerar Fallas del 16 al 19 de marzo (incluidos)
+
+```{r}
+atascos_fallas <- atascos_dia[atascos_dia$Fecha >= as.Date("2015-03-16") & atascos_dia$Fecha <= as.Date("2015-03-19"), ]
+atascos_no_fallas <- atascos_dia[!(atascos_dia$Fecha >= as.Date("2015-03-16") & atascos_dia$Fecha <= as.Date("2015-03-19")), ]
+media_atascos_fallas <- mean(atascos_fallas$atasco)
+media_atascos_no_fallas <- mean(atascos_no_fallas$atasco)
+media_atascos_fallas
+media_atascos_no_fallas
+
+```
+
+
+**Ej. 16** Realizar un estudio sobre los periodos más frecuentes de atasco considerando horas y días de la semana.
+
+```{r}
+atascos_hora_dia_semana <- aggregate(atasco ~ hora + as.POSIXlt(Fecha)$wday, data = dat, mean)
+colnames(atascos_hora_dia_semana)[2] <- "dia_de_la_semana"
+atascos_hora_dia_semana$dia_de_la_semana <- factor(atascos_hora_dia_semana$dia_de_la_semana, levels = 0:6, labels = c("Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"))
+atascos_hora_dia_semana
+
+# Top 10 hora-dia amb més atascos
+head(atascos_hora_dia_semana[order(-atascos_hora_dia_semana$atasco), ], 10)
+
+# Top 10 hora-dia amb menys atascos
+head(atascos_hora_dia_semana[order(atascos_hora_dia_semana$atasco), ], 10)
+
+```
+**Gráfico horas y días de la semana**
+
+```{r}
+library(ggplot2)
+ggplot(atascos_hora_dia_semana, aes(x = hora, y = dia_de_la_semana, fill = atasco)) +
+  geom_tile() +
+  scale_x_continuous(breaks = 0:23) +
+  scale_fill_gradient(low = "white", high = "red") +
+  labs(title = "Atascos por hora y día de la semana",
+       x = "Hora del día",
+       y = "Día de la semana",
+       fill = "Nivel de atascos") +
+  theme_minimal()
+
+```
+

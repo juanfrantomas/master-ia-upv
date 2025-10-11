@@ -1,0 +1,313 @@
+---
+title: "Unit 3 - Final project: Titanic data analysis"
+author: "Juanfran Tomas"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+# install.packages("titanic")
+
+library(tidyverse)
+library(stringr)
+library(lubridate)
+library(tidyr)
+library(ggplot2)
+library(titanic)   # provides titanic_train dataset similar to Kaggle data
+```
+
+This final project guides you through a sequence of tasks designed to
+build a data science analysis of the Titanic passenger manifest.  The
+data contain variables such as survival status, passenger class,
+personal information and ticket fare.  The
+exercises use functions from **dplyr**, **stringr**, **lubridate**,
+**tidyr** and **ggplot2**.  
+
+### Data import
+
+We'll work with the `titanic_train` dataset from the `titanic`
+package, which closely mirrors the Kaggle Titanic training set.  The
+dataset includes variables like `Survived`, `Pclass`, `Name`, `Sex`,
+`Age`, `SibSp`, `Parch`, `Ticket`, `Fare`, `Cabin` and `Embarked`.
+
+```{r}
+data <- titanic_train
+glimpse(data)
+```
+
+
+## Exercise 1 – Select and rename columns
+
+Select the most important variables and rename some of them for
+clarity:
+
+1. Choose the columns `Survived`, `Pclass`, `Name`, `Sex`, `Age`,
+   `SibSp`, `Parch`, `Ticket`, `Fare`, `Cabin` and `Embarked`.
+2. Rename `SibSp` to `siblings_spouses` and `Parch` to
+   `parents_children` using `rename()`.
+
+### Solution
+
+```{r}
+data_sel <- data |> select(Survived, Pclass, Name, Sex, Age, SibSp, Parch, Ticket, Fare, Cabin, Embarked) |> rename(siblings_spouses = SibSp, parents_children = Parch)
+
+glimpse(data_sel)
+```
+
+## Exercise 2 – Filter passengers by class
+
+Filter the dataset to include only passengers travelling in first or
+second class.  Use `filter()`.
+
+### Solution
+
+```{r}
+data_filtered <- data_sel  |> filter(Pclass %in% c(1, 2))
+
+glimpse(data_filtered)
+```
+
+## Exercise 3 – Create family size variable
+
+Add a new variable `family_size` defined as the total number of family
+members aboard (siblings/spouses + parents/children + 1).  Use
+`mutate()`.
+
+### Solution
+
+```{r}
+data_family <- data_filtered |> mutate(family_size = siblings_spouses + parents_children + 1)
+glimpse(data_family)
+```
+
+## Exercise 4 – Separate names into components
+
+The `Name` column contains surnames and given names separated by a
+comma.  Use `separate()` from **tidyr** to split `Name` into
+`surname` and `rest_of_name` at the comma.
+
+### Solution
+
+```{r}
+data_names <- data_family |> separate(Name, into = c("surname", "rest_of_name"), sep = ", ")
+
+glimpse(data_names)
+```
+
+## Exercise 5 – Extract titles and given names
+
+Each `rest_of_name` has a title (e.g. “Mr.”, “Mrs.”, “Miss.”) followed
+by the given names.  Use `separate()` (with `sep = "\\. "`) again to create `title` and
+`given_names` by splitting at the period and trim any leading
+whitespace with `str_trim()`.
+
+### Solution
+
+```{r}
+data_titles <- data_names |> separate(rest_of_name, into = c("title", "given_names"), sep = "\\. ") |> mutate(title = str_trim(title))
+```
+
+## Exercise 6 – Create a family identifier
+
+Use `str_c()` from **stringr** to create a new `family_id` variable by
+combining the `surname` and `family_size` with an underscore (e.g.
+“Smith_3”).
+
+### Solution
+
+```{r}
+data_family_id <- data_titles |> mutate(family_id = str_c(surname, family_size, sep = "_"))
+
+head(data_family_id$family_id)
+
+```
+
+## Exercise 7 – Flag passengers with cabin information
+
+Create a logical variable `has_cabin` that is `TRUE` if the `Cabin`
+entry contains any letters (use the regex "[A-Za-z]") and `FALSE` otherwise.  Use
+`str_detect()`.
+
+### Solution
+
+```{r}
+data_cabin_flag <- data_family_id |> mutate(has_cabin = str_detect(Cabin, "[A-Za-z]"))
+
+data_cabin_flag |> select(family_id, has_cabin) |> head()
+
+```
+
+## Exercise 8 – Expand embarkation codes
+
+Replace the embarkation codes in `Embarked` with full port names using
+`str_replace()`: `"S"` → “Southampton”, `"C"` → “Cherbourg” and
+`"Q"` → “Queenstown”.  Save the result in a new column
+`embarked_full`.
+
+### Solution
+
+```{r}
+data_embark <- data_cabin_flag |> mutate(embarked_full = str_replace(Embarked, "S", "Southampton")) |> mutate(embarked_full = str_replace(embarked_full, "C", "Cherbourg")) |> mutate(embarked_full = str_replace(embarked_full, "Q", "Queenstown"))
+
+data_embark |> select(Embarked, embarked_full) |> head()
+```
+
+
+## Exercise 9 – Average fare by class and sex
+
+Group the data by `Pclass` and `Sex` and compute the average fare.
+
+### Solution
+
+```{r}
+fare_summary <- data_embark |> group_by(Pclass, Sex) |> summarise(average_fare = mean(Fare, na.rm = TRUE))
+
+fare_summary
+
+```
+
+## Exercise 10 – Approximate birth year with lubridate
+
+Assuming the Titanic set sail on 10 April 1912, approximate each
+passenger’s year of birth by subtracting their age from this date.
+Use `ymd()` to create the departure date and `years()` to subtract the
+age (rounded down with `floor()`).  Then extract the year with `year()`.
+
+### Solution
+
+```{r}
+titanic_departure <- ymd("1912-04-10")
+data_birthyear <- data_embark %>%
+  mutate(
+    age_floor = floor(Age),
+    birth_date = titanic_departure - years(age_floor),
+    birth_year = year(birth_date)
+  )
+
+data_birthyear |> select(Age, age_floor, birth_date, birth_year) |> head()
+
+
+```
+
+## Exercise 11 – Survival rate by title
+
+Compute the survival rate (mean of `Survived`) for each title (Mr,
+Mrs, Miss, Master, etc.) extracted earlier.  Arrange the result.
+
+### Solution
+
+```{r}
+title_survival <- data_birthyear |> group_by(title) |> summarise(survival_rate = mean(Survived, na.rm = TRUE)) |> arrange(desc(survival_rate))
+
+title_survival
+```
+
+## Exercise 12 – Ticket prefix analysis
+
+Identify passengers whose `Ticket` number begins with a prefix (e.g.
+“PC”, “A/”, “C.A.”). Create a new column `has_prefix`.  Use `str_detect()` to flag tickets that start
+with letters (pattern = "^[A-Za-z]").
+
+Then, summarise the survival rate for these passengers.
+
+### Solution
+
+```{r}
+
+data_birthyear |> select(Ticket) |> head()
+
+data_ticket_prefix <- data_birthyear |> mutate(has_prefix = str_detect(Ticket, "^[A-Za-z]"))
+
+ticket_survival <- data_ticket_prefix |> group_by(has_prefix) |> summarise(survival_rate = mean(Survived, na.rm = TRUE)) 
+
+ticket_survival
+```
+
+## Exercise 13 – Bar plot of survival by class
+
+Create a bar chart using **ggplot2** that shows the count of
+survivors and non‑survivors for each passenger class (`Pclass`). Place bars side by side.
+
+### Solution
+
+```{r fig.height=4, fig.width=6}
+ggplot(data_ticket_prefix, aes(x = factor(Pclass), fill = factor(Survived))) +
+  geom_bar(position = "dodge") +
+  labs(x = "Passenger Class", y = "Count", fill = "Survived") +
+  theme_minimal()
+```
+
+## Exercise 14 – Histogram of ages by survival
+
+Draw a histogram of passenger ages, coloured by survival status.
+
+### Solution
+
+```{r fig.height=4, fig.width=6}
+ggplot(data_ticket_prefix, aes(x = Age, fill = factor(Survived))) +
+  geom_histogram(position = "identity", alpha = 0.6, bins = 30) +
+  labs(x = "Age", y = "Count", fill = "Survived") +
+  theme_minimal()
+```
+
+## Exercise 15 – Scatter plot of age vs fare
+
+Create a scatter plot of `Age` versus `Fare`, coloured by survival
+status and sized by `family_size`.  
+
+### Solution
+
+```{r fig.height=4, fig.width=6}
+ggplot(data_ticket_prefix, aes(x = Age, y = Fare, color = factor(Survived), size = family_size)) +
+  geom_point(alpha = 0.7) +
+  labs(x = "Age", y = "Fare", color = "Survived", size = "Family Size") +
+  theme_minimal()
+```
+
+## Exercise 16 – Violin plot of age by survival and sex
+
+Create a violin plot to compare the distribution of ages across
+survival status (`Survived`) and sex (`Sex`).  Use `geom_violin()` and
+facet the plot by sex for a clearer comparison.
+
+### Solution
+
+```{r fig.height=4, fig.width=6}
+ggplot(data_ticket_prefix, aes(x = factor(Survived), y = Age, fill = factor(Survived))) +
+  geom_violin(trim = FALSE) +
+  facet_wrap(~Sex) +
+  labs(x = "Survived", y = "Age", fill = "Survived") +
+  theme_minimal()
+```
+
+## Exercise 17 – Passenger counts by embarkation port and survival
+
+Produce a bar chart that shows the number of passengers who embarked at
+each port, with bars filled by survival status.  Plot bars side by side (dodge) and 
+flip the coordinates for readability.
+
+### Solution
+
+```{r fig.height=4, fig.width=6}
+ggplot(data_ticket_prefix, aes(x = embarked_full, fill = factor(Survived))) +
+  geom_bar(position = "dodge") +
+  coord_flip() +
+  labs(x = "Embarkation Port", y = "Count", fill = "Survived") +
+  theme_minimal()
+```
+
+## Exercise 18 – Boxplot of fare by class and survival
+
+Create a boxplot of ticket fare by passenger class (`Pclass`) and
+survival status.  Use `geom_boxplot()` and color the boxes by
+survival.  Remove the outliers (points) from the boxplots. Apply a
+logarithmic scale to the y‑axis to better display the distribution of fares.
+
+### Solution
+
+```{r fig.height=4, fig.width=6}
+ggplot(data_ticket_prefix, aes(x = factor(Pclass), y = Fare, fill = factor(Survived))) +
+  geom_boxplot(outlier.shape = NA) +
+  scale_y_log10() +
+  labs(x = "Passenger Class", y = "Fare (log scale)", fill = "Survived") +
+  theme_minimal()
+```

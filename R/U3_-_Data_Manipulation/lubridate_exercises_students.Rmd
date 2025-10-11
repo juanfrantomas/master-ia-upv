@@ -1,0 +1,101 @@
+---
+title: "Lubridate exercises with solutions"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+library(tidyverse)
+library(lubridate)
+library(nycflights13)
+```
+
+The exercises below use the `lubridate` package to work with date and
+date‑time data.  They draw on datasets from packages like
+**dplyr** and **nycflights13**, which provide convenient examples with
+date components and time stamps.  Make sure to have the tidyverse
+installed before attempting these exercises.
+
+## Exercise 1 – storm dates and weekday counts
+
+The [`storms`](https://dplyr.tidyverse.org/reference/storms.html) data
+set from **dplyr** comes from the NOAA hurricane database and
+contains columns `year`, `month`, `day` and `hour` for each
+observation.  Your task is to create a proper
+date‑time variable and explore the distribution of observations by
+weekday.
+
+1. Use `make_date(year, month, day)` to combine the date components
+   into a new `date` column.
+2. Use `make_datetime(year, month, day, hour)` to create a new
+   `datetime` column.
+3. Extract the day of week from `date` using `wday(date, label = TRUE)`
+   and count the number of observations on each weekday.
+
+### Solution
+
+```{r}
+
+```
+
+## Exercise 2 – scheduled vs. actual departures
+
+The `flights` data set from **nycflights13** records information on
+all flights departing New York City in 2013.  It contains `year`,
+`month` and `day` for the departure date along with `hour` and
+`minute` for the scheduled departure time and `dep_delay` for the
+departure delay in minutes.  Your task is to
+build date‑times and assess how many flights actually departed on the
+next calendar day.
+
+1. Use `make_datetime(year, month, day, hour, minute)` to build a
+   `sched_dep` date‑time for each flight.
+2. Compute the actual departure time as `sched_dep + minutes(dep_delay)`.
+3. Count how many flights departed on the following day (i.e. `actual_dep`
+   has a later date than `sched_dep`).
+
+### Solution
+
+```{r}
+
+```
+
+## Exercise 3 – summarising economic data by year
+
+The `economics` data set from **ggplot2** contains US economic time
+series collected monthly.  The data frame has a `date` column along
+with variables like `pce` (personal consumption expenditures), `pop`
+(population) and `psavert` (personal savings rate).
+
+1. Use `year(date)` and `month(date, label = TRUE)` to add `year`
+   and `month_name` columns.
+2. Group by year and compute the mean personal savings rate
+   (`psavert`).
+3. Arrange the summary in descending order of the mean savings rate to
+   identify the year with the highest average savings.
+
+### Solution
+
+```{r}
+
+```
+
+## Exercise 4 – weekday temperature patterns
+
+The `weather` data set in **nycflights13** contains hourly
+meteorological data for New York City airports.  It has columns
+`year`, `month`, `day`, `hour` and a POSIXct column `time_hour`
+representing the date and hour of the recording.
+Your goal is to summarise temperatures by day of the week.
+
+1. Confirm that `time_hour` is a date‑time (it should already be a
+   POSIXct).  Add a `weekday` column (with `label = TRUE`)
+   column.
+2. Group by weekday and compute the average temperature (`temp`).
+3. Plot the results using `ggplot2`.
+
+### Solution
+
+```{r}
+
+```
+

@@ -1,0 +1,56 @@
+---
+title: "dplyr new exercises – solutions"
+author: ""
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(dplyr)
+library(nycflights13)
+```
+
+These  exercises provide practice with **dplyr** on the `nycflights13` dataset, which contains on‑time data for flights departing New York City in 2013. 
+
+## Exercise 1: Delayed arrivals from JFK
+
+*Filter the flights dataset to find all flights that departed from **JFK** and arrived more than two hours late (arrival delay over 120 minutes).*  Display a few rows of the resulting tibble.
+
+```{r}
+
+```
+
+## Exercise 2: Top five longest flights
+
+*Arrange the flights by distance to identify the five flights with the longest distance in the dataset.*  Show the carrier, flight number, origin, destination and distance.
+
+```{r}
+
+```
+
+## Exercise 3: Average airtime and distance by airline
+
+*Compute the average airtime (in minutes) and average distance (in miles) for each airline carrier.*
+
+```{r}
+
+```
+
+## Exercise 4: Busiest day of the year
+
+*Find the calendar date (year, month, day) on which the most flights departed.*  Use `count()` to aggregate by "year", "month" and "day" and identify the day with the highest count. `count()` lets you quickly count the unique values of one or more variables: df %>% count(a, b) is roughly equivalent to df %>% group_by(a, b) %>% summarise(n = n())
+
+```{r}
+
+```
+
+## Exercise 5: Plane with the most flights
+
+*Determine which aircraft (identified by its tail number) flew the greatest number of flights.*  Exclude flights with missing tail numbers.
+
+```{r}
+
+```
+
+

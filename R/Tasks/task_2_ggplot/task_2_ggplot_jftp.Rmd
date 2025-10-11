@@ -1,0 +1,94 @@
+---
+title: "Task 2: ggplot2"
+author: "Juan Fran Tomas"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r}
+library(scales) 
+library(reshape2) 
+library(ggplot2)
+```
+
+# Task 2: ggplot2
+
+## Ejercicio 1
+
+```{r}
+outcome <- read.csv("outcome-of-care-measures.csv")
+
+summary(outcome)
+
+outcome[,11] <- as.numeric(as.character(outcome[,11]))
+
+colnames(outcome)[11]
+```
+
+### Plot de la columna 11
+
+```{r}
+plot_col11 <- ggplot(outcome, aes(x = outcome[,11]))
+
+plot30DayHistogram <- plot_col11 + 
+  geom_histogram(aes(y=after_stat(density)), bins=20) +
+  geom_density(color="red") +
+  labs(title = "Ataques al corazón. Ratio de muertes 30 días", x = "Ratio de muertes en 30 días", y = "Density") + 
+  scale_x_continuous(limits=c(10,20)) + theme_minimal()
+
+plot30DayHistogram
+```
+
+#### Notas
+
+bins = 20; es la cantidad de contenedores o barras que quieres tener en el histograma. binswidth = 1; seria el ancho de cada barra.
+
+## Ejercicio 2
+
+```{r}
+outcomesel <- outcome[,c(11, 17, 23)]
+
+colnames(outcomesel)[1:3] <- c("Heart_Attack", "Heart_Failure", "Pheumonia")
+
+outcomesel$Heart_Attack <- as.numeric(as.character(outcomesel$Heart_Attack))
+outcomesel$Heart_Failure <- as.numeric(as.character(outcomesel$Heart_Failure))
+outcomesel$Pheumonia <- as.numeric(as.character(outcomesel$Pheumonia))
+
+plt <- ggplot(outcomesel, aes(x = Heart_Attack, fill = "Heart_Attack"))
+
+plt_density <- plt + geom_density(alpha = 1/5)
+
+plt_density +
+    geom_density(aes(x = Heart_Failure, fill = "Heart_Failure"), alpha = 1/5) +
+    geom_density(aes(x = Pheumonia, fill = "Pheumonia"), alpha = 1/5) +
+    scale_x_continuous(limits=c(5,20)) +
+    labs(x = "Ratio de muertes cada 30 días") +
+    scale_fill_hue("Tipología")
+
+plt_density
+
+```
+
+## Ejercicio 3
+
+```{r}
+
+t <- table(outcome$State)
+
+outcome2 <- subset(outcome, t[outcome$State] > 20)
+
+outcome3 <- subset(outcome2, outcome2[, 11] != "Not Available")
+
+g3 <- ggplot(outcome3, aes(x = outcome3$State, y = outcome3[,11])) +
+        geom_boxplot() +
+        labs(title = "Ratio de muertes por ataque al corazón", x = "Estado", y = "Ratio de muertes cada 30 días") +
+        theme(axis.text.x = element_text(angle = 90))
+
+g3Reordenada <- g3 + aes(x = reorder(outcome3$State, -outcome3[,11], FUN = median, ))
+
+g3Reordenada
+```
+
+#### Notas
+
+La funcion reorder() permite reordenar los factores de un gráfico. Para hacerlo de manera descendete, se utiliza el simbolo negativo delante de la variable.
