@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Gasolinera más cercana — Selector en mapa</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <style>
+    :root{
+      --bg: #f5f7fb;
+      --surface: #ffffff;
+      --muted: #6b7280;
+      --accent: #007aff; /* iOS blue */
+      --accent-2: #0a84ff;
+      --radius:12px;
+      --gap:12px;
+      --max-width:1100px;
+      --card-border: rgba(15,23,42,0.04);
+      --glass: rgba(15,23,42,0.02);
+    }
+
+    /* Reset + layout */
+    html,body{height:100%;}
+    body{
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      margin: 22px; background:var(--bg); color:#0b1220; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; display:flex; justify-content:center;
+    }
+
+    main{ width:100%; max-width:var(--max-width); }
+
+    h1{ font-size:1.35rem; margin:0 0 10px 0; color:#0b1220; font-weight:600 }
+
+    .controls{ display:flex; flex-wrap:wrap; gap:var(--gap); align-items:center; margin:12px 0 18px 0 }
+
+    /* Buttons - minimal, Apple-like */
+    button{
+      border:0; background:var(--accent); color:#fff; padding:9px 14px; border-radius:10px; cursor:pointer; box-shadow:0 6px 18px rgba(2,6,23,0.08);
+      font-weight:600; font-size:0.95rem; transition:transform .12s ease, box-shadow .12s ease, opacity .12s;
+    }
+    button:hover{ transform:translateY(-2px); }
+    button.secondary{ background:transparent; border:1px solid var(--card-border); color:var(--accent); box-shadow:none }
+
+    /* Inputs */
+    input[type="number"], input[type="text"]{
+      background:var(--surface); border:1px solid var(--card-border); color:#0b1220; padding:9px 10px; border-radius:10px; width:120px; outline:none;
+      box-shadow: 0 2px 6px rgba(11,17,23,0.04) inset; transition:box-shadow .12s, border-color .12s;
+    }
+    input::placeholder{ color:var(--muted); }
+    input:focus{ box-shadow:0 8px 20px rgba(10,132,255,0.08); border-color: rgba(10,132,255,0.16) }
+
+    /* Cards */
+    .card{ background:var(--surface); border-radius:var(--radius); padding:14px; margin:10px 0; box-shadow:0 6px 20px rgba(11,15,25,0.06); border:1px solid var(--card-border) }
+
+    #map{ height:62vh; border-radius:12px; overflow:hidden; border:1px solid var(--card-border); box-shadow: 0 12px 30px rgba(11,15,25,0.06) }
+
+    /* Status / result / list visuals */
+    #status{ font-size:0.95rem; color:var(--muted) }
+    #result h2{ margin:0 0 6px 0; color:#0b1220 }
+    #result p{ margin:6px 0; color:var(--muted) }
+
+    /* Station list */
+    #list ol{ margin:8px 0 0 1.1rem; padding:0 }
+    #list li{ margin:10px 0; padding:10px; border-radius:10px; background:var(--surface); display:flex; gap:10px; align-items:center; justify-content:space-between; border:1px solid var(--card-border) }
+    #list li strong{ color:#0b1220 }
+    #list a{ color:var(--accent); text-decoration:none; margin-left:8px }
+    #list .center-to{ background:transparent; border:1px solid var(--card-border); color:var(--accent); padding:6px 8px; border-radius:8px; cursor:pointer }
+
+    /* Leaflet popup button styling */
+    .leaflet-popup-content-wrapper{ background:var(--surface); color:#0b1220; border-radius:10px; border:1px solid var(--card-border) }
+    .leaflet-popup-content h3, .leaflet-popup-content strong{ color:#0b1220 }
+    .leaflet-popup-content button.select-station{ background:transparent; color:var(--accent); border:1px solid var(--card-border); padding:6px 8px; border-radius:8px; cursor:pointer }
+  /* station icon alignment */
+  .station-icon svg{ display:block }
+
+    /* Small text */
+    small{ color:var(--muted); }
+
+    /* Responsive tweaks */
+    @media (max-width:900px){
+      :root{ --max-width:900px }
+      #map{ height:52vh }
+      .controls{ gap:10px }
+      input{ width:100px }
+      #list li{ flex-direction:column; align-items:flex-start }
+    }
+    @media (max-width:600px){
+      #map{ height:46vh }
+      h1{ font-size:1.05rem }
+      button{ padding:8px 10px }
+    }
+    /* Custom user marker (divIcon) */
+    .user-marker { background: transparent; }
+    .user-marker .user-dot{
+      width:18px; height:18px; border-radius:50%; background:#ff6b00; border:3px solid #fff; box-shadow:0 4px 12px rgba(11,15,25,0.12); position:relative; transform:translateY(-6px);
+    }
+    .user-marker .user-dot::after{
+      content:''; position:absolute; left:50%; top:100%; transform:translateX(-50%) rotate(45deg); width:10px; height:10px; background:#ff6b00; margin-top:-3px; border-radius:2px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+  <h1>Gasolinera más cercana (selector en mapa)</h1>
+  <div class="controls">
+    <button id="locateBtn" aria-label="Localizarme">📍 Localizarme</button>
+    <button id="clearUser" class="secondary" aria-label="Borrar marcador de usuario">Borrar</button>
+    <small>Haz clic en el mapa para colocar tu posición. Arrastra el marcador para refinar.</small>
+  </div>
+
+  <div id="map" class="card"></div>
+
+  <div id="status" class="card">Esperando interacción...</div>
+  <div id="result" class="card" style="display:none;"></div>
+  <div id="list" class="card" style="display:none;"></div>
+
+  </main>
+
+
+  <script src="gasolineras.js"></script>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+  // --------------------------------------------
+
+  const statusEl = document.getElementById('status');
+  const resultEl = document.getElementById('result');
+  const listEl = document.getElementById('list');
+
+  // Haversine (meters)
+  function haversine(lat1, lon1, lat2, lon2) {
+    const toRad = deg => deg * Math.PI / 180;
+    const R = 6371000;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2)) * Math.sin(dLon/2)**2;
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
+  }
+
+  // Initialize map centered roughly on first station
+  const map = L.map('map').setView([gasolineras[0].lat, gasolineras[0].lon], 14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  // Add gas station markers and keep references
+  const stationMarkers = {};
+  // icon SVG para gasolineras (divIcon)
+  const stationIconBase64 = 'data:image/png;base64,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';
+    // crear un L.icon usando la data URL base64
+    const stationIcon = L.icon({
+      iconUrl: stationIconBase64,
+      iconSize: [50, 50],
+      iconAnchor: [25, 25]
+    });
+  gasolineras.forEach(g => {
+    const m = L.marker([g.lat, g.lon], { icon: stationIcon }).addTo(map);
+    m.bindPopup(`<strong>${g.name}</strong><br>${g.addr}<br><button data-id="${g.id}" class="select-station">Seleccionar esta estación</button>`);
+    stationMarkers[g.id] = m;
+  });
+
+  // Listener global para botones de 'Seleccionar esta estación'
+  document.addEventListener('click', (ev) => {
+    const btn = ev.target.closest && ev.target.closest('.select-station');
+    if (!btn) return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    const id = Number(btn.getAttribute('data-id'));
+    const g = gasolineras.find(s => s.id === id);
+    if (!g) return;
+    // si no hay posición de usuario, situamos temporalmente el marcador en la estación (sin centrar)
+    if (userLat == null || userLon == null) {
+      setUserMarker(g.lat, g.lon, 'station', false);
+    }
+    procesaPosicion(userLat || g.lat, userLon || g.lon, userAcc || 'manual', g);
+    map.setView([g.lat, g.lon], map.getZoom());
+    // cerrar cualquier popup abierto
+    map.closePopup();
+  });
+
+  // user marker (draggable), null at start
+  let userMarker = null;
+  let userLat = null;
+  let userLon = null;
+  let userAcc = null;
+
+  // custom divIcon for user position
+  const userIcon = L.divIcon({ className: 'user-marker', html: '<div class="user-dot"></div>', iconSize: [18, 24], iconAnchor: [9, 18] });
+
+  function setUserMarker(lat, lon, accuracy=null, center=true) {
+    userLat = lat; userLon = lon; userAcc = accuracy;
+    statusEl.textContent = `Posición del usuario: ${lat.toFixed(6)}, ${lon.toFixed(6)} (precisión: ${accuracy ? accuracy+' m' : 'desconocida'})`;
+    if (!userMarker) {
+  userMarker = L.marker([lat,lon], {draggable:true, title: 'Tú (arrastra para ajustar)', icon: userIcon}).addTo(map);
+      userMarker.on('dragend', (e) => {
+        const p = e.target.getLatLng();
+        setUserMarker(p.lat, p.lng, userAcc, false);
+        procesaPosicion(p.lat, p.lng, userAcc);
+      });
+  userMarker.bindPopup('Tú (arrástrame)').openPopup();
+    } else {
+      userMarker.setLatLng([lat, lon]);
+    }
+    if (center) map.setView([lat, lon], 15);
+    procesaPosicion(lat, lon, accuracy);
+  }
+
+  // Map click sets user marker
+  map.on('click', (e) => {
+    setUserMarker(e.latlng.lat, e.latlng.lng, 'map-click');
+  });
+
+  // Clear user marker
+  document.getElementById('clearUser').addEventListener('click', () => {
+  if (userMarker) { map.removeLayer(userMarker); userMarker = null; userLat = userLon = userAcc = null; statusEl.textContent = 'Marcador de usuario borrado.'; resultEl.style.display = 'none'; listEl.style.display='none'; }
+  });
+
+  // Locate with browser geolocation
+  document.getElementById('locateBtn').addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      statusEl.textContent = 'Geolocalización no soportada.';
+      return;
+    }
+    statusEl.textContent = 'Solicitando geolocalización del navegador...';
+    navigator.geolocation.getCurrentPosition(pos => {
+      setUserMarker(pos.coords.latitude, pos.coords.longitude, Math.round(pos.coords.accuracy || 0));
+    }, err => {
+      statusEl.textContent = err.code === 1 ? 'Permiso denegado.' : 'Error al obtener la posición.';
+    }, {enableHighAccuracy:true, timeout:10000});
+  });
+
+  // Manual lat/lon button uses inputs
+  // (input manual eliminado) No hay listener para coordenadas manuales
+
+  // Calculate distances and display nearest + list
+  function procesaPosicion(lat, lon, accuracy=null, forcedStation=null) {
+    if (lat == null || lon == null) { statusEl.textContent = 'No position'; return; }
+    const withDist = gasolineras.map(g => ({...g, dist: Math.round(haversine(lat, lon, g.lat, g.lon))}));
+    withDist.sort((a,b) => a.dist - b.dist);
+
+  // Si se forzó una estación (clic en "Seleccionar esta estación"), mostrarla como seleccionada pero seguir calculando distancias
+    const nearest = forcedStation ? withDist.find(s => s.id === forcedStation.id) : withDist[0];
+
+    resultEl.style.display = 'block';
+    resultEl.innerHTML = `
+      <h2>Más cercana: ${nearest.name}</h2>
+      <p>${nearest.addr} — <strong>${nearest.dist} m</strong></p>
+      <p>
+        <a target="_blank" href="https://www.google.com/maps/dir/?api=1&origin=${lat},${lon}&destination=${nearest.lat},${nearest.lon}&travelmode=driving">
+          Ver ruta en Google Maps
+        </a>
+      </p>
+      <p><small>Haz clic en cualquier marcador de gasolinera para seleccionarla. Haz clic en el mapa para fijar tu posición, o arrastra el marcador de usuario.</small></p>
+    `;
+
+    // highlight nearest marker visually (change icon color by using simple CSS class swap - using default markers so we'll bounce the nearest)
+    // (Leaflet default markers don't support easy color change without external icons; simple approach: open popup)
+    stationMarkers[nearest.id]?.openPopup();
+
+    // Sorted list
+    listEl.style.display = 'block';
+    listEl.innerHTML = '<h3>Estaciones ordenadas por distancia</h3><ol>' +
+      withDist.map(g => `<li><strong>${g.name}</strong> — ${g.addr} — ${g.dist} m 
+        <a target="_blank" href="https://www.google.com/maps/search/?api=1&query=${g.lat},${g.lon}"> ver</a>
+        <button data-id="${g.id}" class="center-to">centrar</button>
+      </li>`).join('') +
+      '</ol>';
+
+    // attach center-to button handlers (delegation)
+    Array.from(document.querySelectorAll('.center-to')).forEach(btn => {
+      btn.onclick = () => {
+        const id = Number(btn.getAttribute('data-id'));
+        const s = gasolineras.find(x => x.id === id);
+        if (s) map.setView([s.lat, s.lon], 16);
+      };
+    });
+  }
+
+  // If you want to auto-start browser geolocation on load, uncomment:
+  // document.getElementById('locateBtn').click();
+
+  // NOTE: ensure HTTPS or localhost for browser geolocation to work.
+  statusEl.textContent = 'Mapa cargado. Haz clic en el mapa para fijar tu posición o pulsa "Localizarme".';
+  </script>
+</body>
+</html>
