@@ -1,1 +1,4 @@
 teoria
+.env
+*.csv
+.venv
